@@ -6,7 +6,7 @@ A collection of shell aliases and functions for taskwarrior, timewarrior, and vi
 
 ```bash
 # Clone or extract the archive
-git clone https://github.com/tmeurs/time-system.git
+git clone https://github.com/kapott/time-system.git
 cd time-system
 
 # Run the install script
