@@ -15,6 +15,15 @@ TASKFUNC_PROJECTS_DIR="${TASKFUNC_PROJECTS_DIR:-$HOME/Documents/Git}"
 # Current project scope (set by p function)
 TASKFUNC_CURRENT_PROJECT=""
 
+# Verbose level for task commands (default: minimal output)
+# Options: nothing, blank, header, footnote, label, new-id, new-uuid, affected, edit, special, project, sync, filter, override, recur
+TASKFUNC_VERBOSE="${TASKFUNC_VERBOSE:-new-id}"
+
+# Wrapper to suppress verbose taskwarrior output
+task() {
+    command task rc.verbose="$TASKFUNC_VERBOSE" "$@"
+}
+
 # =============================================================================
 # DEPENDENCY CHECK
 # =============================================================================
@@ -121,10 +130,10 @@ tadd() {
     fi
 
     if [[ -n "$TASKFUNC_CURRENT_PROJECT" ]]; then
-        task rc.verbose=new-id add "$@" project:"$TASKFUNC_CURRENT_PROJECT"
+        task add "$@" project:"$TASKFUNC_CURRENT_PROJECT"
         echo "Added to project: $TASKFUNC_CURRENT_PROJECT"
     else
-        task rc.verbose=new-id add "$@" +inbox
+        task add "$@" +inbox
         echo "Added to inbox (no project scope set - use 'p' to select a project)"
     fi
 }
