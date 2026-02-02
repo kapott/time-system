@@ -27,13 +27,15 @@ if [[ -d "$INSTALL_DIR" ]] && [[ -z "$(ls -A "$INSTALL_DIR")" ]]; then
     echo "Removed empty directory: $INSTALL_DIR"
 fi
 
-# Check shell configs for source lines
+# Remove source lines from shell configs
 echo ""
-echo "Note: You may want to manually remove the source line from your shell config:"
 for config in "$HOME/.zshrc" "$HOME/.bashrc"; do
     if [[ -f "$config" ]] && grep -q "task-functions.sh" "$config" 2>/dev/null; then
-        echo "  Found in: $config"
-        grep -n "task-functions.sh" "$config" | sed 's/^/    /'
+        echo "Removing source line from $config..."
+        # Remove the comment line and source line (cross-platform sed)
+        grep -v -E '# Taskwarrior scripts|task-functions\.sh' "$config" > "$config.tmp"
+        mv "$config.tmp" "$config"
+        echo "Removed from: $config"
     fi
 done
 

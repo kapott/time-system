@@ -6,6 +6,16 @@
 # Dependencies: taskwarrior, timewarrior, fzf (for interactive functions), jq
 
 # =============================================================================
+# CONFIGURATION
+# =============================================================================
+
+# Base directory for client/project folders (override in your shell config before sourcing)
+TASKFUNC_PROJECTS_DIR="${TASKFUNC_PROJECTS_DIR:-$HOME/Documents/Git}"
+
+# Current project scope (set by p function)
+TASKFUNC_CURRENT_PROJECT=""
+
+# =============================================================================
 # DEPENDENCY CHECK
 # =============================================================================
 
@@ -78,39 +88,109 @@ alias v='vit'
 # Context
 alias tctx='task context'
 alias tctxs='task context show'
-alias tctxn='task context none'
+
+# Clear project scope and taskwarrior context
+unalias tctxn 2>/dev/null
+tctxn() {
+    task context none >/dev/null 2>&1
+    unset TASKFUNC_CURRENT_PROJECT
+    echo "Project scope cleared. Showing all tasks."
+}
 
 # Projects
 alias tproj='task projects'
+
+# List tasks for current project scope
+tpl() {
+    if [[ -n "$TASKFUNC_CURRENT_PROJECT" ]]; then
+        task project:"$TASKFUNC_CURRENT_PROJECT" list
+    else
+        echo "No project scope set. Use 'p' to select a project."
+    fi
+}
 
 # =============================================================================
 # FUNCTIONS
 # =============================================================================
 
-# Quick add to inbox
+# Quick add task to current project (or inbox if no project scope set)
 tadd() {
     if [[ -z "$*" ]]; then
         echo "Usage: tadd <task description>"
         return 1
     fi
-    task add "$@" +inbox
-    echo "Added to inbox. Review with: tinbox"
+
+    if [[ -n "$TASKFUNC_CURRENT_PROJECT" ]]; then
+        task rc.verbose=new-id add "$@" project:"$TASKFUNC_CURRENT_PROJECT"
+        echo "Added to project: $TASKFUNC_CURRENT_PROJECT"
+    else
+        task rc.verbose=new-id add "$@" +inbox
+        echo "Added to inbox (no project scope set - use 'p' to select a project)"
+    fi
 }
 
-# Select and switch to a project context using fzf
+# Select and switch to a project using fzf
+# - Scans client/project directories under TASKFUNC_PROJECTS_DIR
+# - Changes to the project directory
+# - Sets taskwarrior context for that project
+# - Shows pending tasks and command cheatsheet
 p() {
-    local project
-    project=$(task _projects | fzf --prompt="Select project: " --height=40% --reverse)
+    local selection client project target_dir project_id
 
-    if [[ -n "$project" ]]; then
-        # Check if context exists using _context, create if not
-        if ! task _context | grep -qx "$project"; then
-            task context define "$project" "project:$project" >/dev/null
-        fi
-        task context "$project" >/dev/null
-        echo "Switched to project: $project"
-        task list
+    # Find all client/project combinations (2 levels deep)
+    selection=$(find "$TASKFUNC_PROJECTS_DIR" -mindepth 2 -maxdepth 2 -type d 2>/dev/null | \
+        sed "s|^$TASKFUNC_PROJECTS_DIR/||" | \
+        sort | \
+        fzf --prompt="Select project: " --height=40% --reverse)
+
+    if [[ -z "$selection" ]]; then
+        return 0
     fi
+
+    # Parse client and project from selection (client/project)
+    client="${selection%%/*}"
+    project="${selection##*/}"
+    target_dir="$TASKFUNC_PROJECTS_DIR/$selection"
+    project_id="${client}--${project}"
+
+    if [[ ! -d "$target_dir" ]]; then
+        echo "Directory not found: $target_dir" >&2
+        return 1
+    fi
+
+    # Change to project directory
+    cd "$target_dir" || return 1
+
+    # Set current project scope
+    export TASKFUNC_CURRENT_PROJECT="$project_id"
+
+    # Create context if it doesn't exist, then activate it
+    if ! task _context 2>/dev/null | grep -qx "$project_id"; then
+        yes | task context define "$project_id" "project:$project_id" >/dev/null 2>&1
+    fi
+    task context "$project_id" </dev/null >/dev/null 2>&1
+
+    echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    echo " Project: $project_id"
+    echo " Directory: $target_dir"
+    echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    echo ""
+    echo "PENDING TASKS"
+    echo "─────────────"
+    task list 2>/dev/null || echo "  No pending tasks"
+    echo ""
+    echo "QUICK REFERENCE"
+    echo "─────────────────────────────────────────────────────────────"
+    echo " tpl            List tasks for this project"
+    echo " tadd <desc>    Add task to this project"
+    echo " tstart [id]    Start task + time tracking (fzf if no id)"
+    echo " tstop          Stop current task + time tracking"
+    echo " tdone [id]     Complete task (fzf if no id)"
+    echo " tmodf          Modify task (fzf)"
+    echo " tdelf          Delete task (fzf)"
+    echo " twcurrent      Show current tracking status"
+    echo " tctxn          Clear context (show all tasks)"
+    echo "─────────────────────────────────────────────────────────────"
 }
 
 # Start a task with time tracking

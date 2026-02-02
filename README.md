@@ -107,7 +107,7 @@ source ~/.zshrc
 
 | Command | Arguments | Description |
 |---------|-----------|-------------|
-| `p` | - | Select and switch to project context |
+| `p` | - | Select project (client/project), cd to dir, set scope |
 | `tstart` | `[task_id]` | Start task (interactive if no ID) |
 | `tstop` | - | Stop current task and time tracking |
 | `tdone` | `[task_id]` | Complete task (interactive if no ID) |
@@ -137,7 +137,7 @@ source ~/.zshrc
 
 | Command | Arguments | Description |
 |---------|-----------|-------------|
-| `tadd` | `<description>` | Quick add to inbox |
+| `tadd` | `<description>` | Add task to current project (or inbox if no scope) |
 | `tbackup` | `[directory]` | Backup tasks to JSON |
 | `tsync` | - | Sync with taskd server |
 
@@ -169,6 +169,38 @@ twcurrent                    # What am I tracking?
 dayend                       # Summary of the day
 tbackup                      # Backup tasks
 ```
+
+## Configuration
+
+Set these environment variables before sourcing `task-functions.sh`:
+
+```bash
+# Base directory containing client/project folders (default: ~/Documents/Git)
+export TASKFUNC_PROJECTS_DIR="$HOME/Projects"
+
+source ~/.local/share/taskwarrior-scripts/task-functions.sh
+```
+
+## Project Structure
+
+The scripts expect a two-level directory structure:
+
+```
+$TASKFUNC_PROJECTS_DIR/
+├── clientA/
+│   ├── project1/
+│   └── project2/
+├── clientB/
+│   └── projectX/
+```
+
+When you select a project with `p`, it:
+1. Changes to the project directory
+2. Sets a taskwarrior context filtering to `project:clientA.project1`
+3. Shows only tasks for that project
+4. `tadd` will add tasks to that project automatically
+
+Use `tctxn` to clear the scope and see all tasks again.
 
 ## Customization
 
